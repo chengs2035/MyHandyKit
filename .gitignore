@@ -1,0 +1,33 @@
+# 真实配置含 webhook key 和本机环境参数，绝不能进仓库
+config.ini
+
+# 运行产物
+*.exe
+*.log
+
+# 构建输出
+build/
+out/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+*.obj
+*.o
+*.a
+*.lib
+*.pdb
+*.ilk
+*.exp
+
+# 本地便携工具链 / 缓存
+_toolchain/
+
+# 编辑器与系统文件
+.vs/
+.vscode/
+.idea/
+*.user
+Thumbs.db
+Desktop.ini
+.DS_Store
