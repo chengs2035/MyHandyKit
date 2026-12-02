@@ -1,6 +1,6 @@
-#include "service.h"
-#include "logger.h"
-#include "util.h"
+#include "nicguard/service.h"
+#include "common/logger.h"
+#include "common/util.h"
 
 namespace {
 

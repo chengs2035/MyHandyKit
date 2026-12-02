@@ -1,5 +1,9 @@
 # 真实配置含 webhook key 和本机环境参数，绝不能进仓库
 config.ini
+clipboard.ini
+
+# 剪贴板历史数据（可能含敏感内容），绝不能进仓库
+clipboard-data/
 
 # 运行产物
 *.exe

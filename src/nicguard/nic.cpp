@@ -1,5 +1,5 @@
-#include "nic.h"
-#include "util.h"
+#include "nicguard/nic.h"
+#include "common/util.h"
 
 namespace {
 

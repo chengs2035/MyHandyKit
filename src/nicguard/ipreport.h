@@ -1,7 +1,7 @@
 #pragma once
-#include "platform.h"
-#include "config.h"
-#include "events.h"
+#include "common/platform.h"
+#include "nicguard/config.h"
+#include "common/events.h"
 
 class IpReporter {
 public:

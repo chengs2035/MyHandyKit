@@ -1,8 +1,8 @@
 #pragma once
-#include "platform.h"
-#include "config.h"
-#include "nic.h"
-#include "events.h"
+#include "common/platform.h"
+#include "nicguard/config.h"
+#include "nicguard/nic.h"
+#include "common/events.h"
 
 // Kept out of Monitor so the outage state machine stays transport-agnostic.
 class PostRestartVerifier {

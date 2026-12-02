@@ -1,6 +1,6 @@
 #pragma once
-#include "platform.h"
-#include "config.h"
+#include "common/platform.h"
+#include "nicguard/config.h"
 
 bool InstallService(const Config& cfg, const std::wstring& exePath,
                     const std::wstring& cfgPath, std::wstring& err);

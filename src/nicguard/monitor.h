@@ -1,12 +1,12 @@
 #pragma once
-#include "platform.h"
-#include "config.h"
-#include "nic.h"
-#include "health.h"
-#include "controller.h"
-#include "events.h"
-#include "verify.h"
-#include "ipreport.h"
+#include "common/platform.h"
+#include "nicguard/config.h"
+#include "nicguard/nic.h"
+#include "nicguard/health.h"
+#include "nicguard/controller.h"
+#include "common/events.h"
+#include "nicguard/verify.h"
+#include "nicguard/ipreport.h"
 
 class Monitor {
 public:

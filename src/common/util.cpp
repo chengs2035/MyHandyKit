@@ -1,4 +1,4 @@
-#include "util.h"
+#include "common/util.h"
 #include <cwctype>
 
 std::atomic<bool> g_appStop{false};

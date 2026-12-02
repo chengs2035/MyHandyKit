@@ -1,7 +1,7 @@
 #pragma once
-#include "platform.h"
-#include "config.h"
-#include "nic.h"
+#include "common/platform.h"
+#include "nicguard/config.h"
+#include "nicguard/nic.h"
 
 struct ProbeResult {
     bool        healthy = false;

@@ -1,5 +1,5 @@
-#include "httpclient.h"
-#include "util.h"
+#include "common/httpclient.h"
+#include "common/util.h"
 #include <winhttp.h>
 
 namespace {

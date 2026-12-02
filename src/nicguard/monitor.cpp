@@ -1,6 +1,6 @@
-#include "monitor.h"
-#include "logger.h"
-#include "util.h"
+#include "nicguard/monitor.h"
+#include "common/logger.h"
+#include "common/util.h"
 
 Monitor::Monitor(const Config& cfg, NicInfo nic,
                  std::unique_ptr<IHealthCheck> health,

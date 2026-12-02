@@ -1,5 +1,5 @@
-#include "health.h"
-#include "util.h"
+#include "nicguard/health.h"
+#include "common/util.h"
 
 namespace {
 

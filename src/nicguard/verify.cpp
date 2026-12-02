@@ -1,7 +1,7 @@
-#include "verify.h"
-#include "httpclient.h"
-#include "logger.h"
-#include "util.h"
+#include "nicguard/verify.h"
+#include "common/httpclient.h"
+#include "common/logger.h"
+#include "common/util.h"
 
 namespace {
 

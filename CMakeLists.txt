@@ -15,19 +15,43 @@ else()
 endif()
 
 add_executable(MyHandyKit
-    src/main.cpp
-    src/util.cpp
-    src/config.cpp
-    src/logger.cpp
-    src/nic.cpp
-    src/health.cpp
-    src/controller.cpp
-    src/monitor.cpp
-    src/verify.cpp
-    src/httpclient.cpp
-    src/ipreport.cpp
-    src/service.cpp
+    src/nicguard/main.cpp
+    src/common/util.cpp
+    src/nicguard/config.cpp
+    src/common/logger.cpp
+    src/nicguard/nic.cpp
+    src/nicguard/health.cpp
+    src/nicguard/controller.cpp
+    src/nicguard/monitor.cpp
+    src/nicguard/verify.cpp
+    src/common/httpclient.cpp
+    src/nicguard/ipreport.cpp
+    src/nicguard/service.cpp
 )
 
 target_include_directories(MyHandyKit PRIVATE src)
 target_link_libraries(MyHandyKit PRIVATE iphlpapi ws2_32 advapi32 shell32 winhttp)
+
+# ---- Clipboard history tool: separate GUI process in the user session ----
+# The NIC watchdog runs in Session 0 as a service and cannot access the
+# interactive user's clipboard, so this must be its own WIN32 GUI executable.
+# MinGW-w64 CRT needs -municode for a wWinMain entry point.
+add_executable(MyHandyKit.Clipboard WIN32
+    src/clipboard/clip_config.cpp
+    src/clipboard/clip_store.cpp
+    src/clipboard/clip_monitor.cpp
+    src/clipboard/clip_system.cpp
+    src/clipboard/clip_ui.cpp
+    src/clipboard/clip_main.cpp
+    src/common/util.cpp
+)
+target_include_directories(MyHandyKit.Clipboard PRIVATE src)
+target_compile_definitions(MyHandyKit.Clipboard PRIVATE _CRT_SECURE_NO_WARNINGS)
+target_link_libraries(MyHandyKit.Clipboard PRIVATE
+    user32 gdi32 gdiplus shell32 comctl32 ole32 uuid advapi32
+)
+if(MSVC)
+    target_compile_options(MyHandyKit.Clipboard PRIVATE /W4 /EHsc /utf-8)
+else()
+    target_compile_options(MyHandyKit.Clipboard PRIVATE -Wall -Wextra -municode)
+endif()

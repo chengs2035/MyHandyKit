@@ -1,7 +1,7 @@
 #pragma once
-#include "platform.h"
-#include "logger.h"
-#include "util.h"
+#include "common/platform.h"
+#include "common/logger.h"
+#include "common/util.h"
 
 // Extension seam for future networking: Monitor stays transport-agnostic.
 struct GuardEvent {

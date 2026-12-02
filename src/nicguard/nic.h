@@ -1,6 +1,6 @@
 #pragma once
-#include "platform.h"
-#include "config.h"
+#include "common/platform.h"
+#include "nicguard/config.h"
 
 struct NicInfo {
     unsigned long ifIndex = 0;
