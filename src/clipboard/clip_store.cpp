@@ -138,6 +138,97 @@ std::wstring FileTimeString() {
     return buf;
 }
 
+// ---------------------------------------------------------------------------
+// On-disk obfuscation for history.json: base64(XOR(utf8_json)).
+// Not real encryption -- just enough that the plain text of clipboard history
+// cannot be found by naive text search on disk. Files start with the magic
+// prefix below; anything else is rejected as corrupt.
+// ---------------------------------------------------------------------------
+constexpr char kEncMagic[] = "CLIPENC1:";
+constexpr char kXorKey[] = "MyHandyKit.Clipboard.v1";
+
+std::string XorBytes(const std::string& in) {
+    std::string out = in;
+    const size_t klen = sizeof(kXorKey) - 1;
+    for (size_t i = 0; i < out.size(); ++i)
+        out[i] = (char)(out[i] ^ kXorKey[i % klen]);
+    return out;
+}
+
+std::string Base64Encode(const std::string& in) {
+    static const char* tbl =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.reserve((in.size() + 2) / 3 * 4);
+    size_t i = 0;
+    while (i + 2 < in.size()) {
+        unsigned v = ((unsigned char)in[i] << 16) |
+                     ((unsigned char)in[i + 1] << 8) |
+                     (unsigned char)in[i + 2];
+        out += tbl[(v >> 18) & 63];
+        out += tbl[(v >> 12) & 63];
+        out += tbl[(v >> 6) & 63];
+        out += tbl[v & 63];
+        i += 3;
+    }
+    size_t rem = in.size() - i;
+    if (rem == 1) {
+        unsigned v = (unsigned char)in[i] << 16;
+        out += tbl[(v >> 18) & 63];
+        out += tbl[(v >> 12) & 63];
+        out += "==";
+    } else if (rem == 2) {
+        unsigned v = ((unsigned char)in[i] << 16) |
+                     ((unsigned char)in[i + 1] << 8);
+        out += tbl[(v >> 18) & 63];
+        out += tbl[(v >> 12) & 63];
+        out += tbl[(v >> 6) & 63];
+        out += "=";
+    }
+    return out;
+}
+
+static int B64Val(char c) {
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if (c >= '0' && c <= '9') return c - '0' + 52;
+    if (c == '+') return 62;
+    if (c == '/') return 63;
+    return -1;
+}
+
+bool Base64Decode(const std::string& in, std::string& out) {
+    out.clear();
+    out.reserve(in.size() / 4 * 3);
+    unsigned acc = 0;
+    int bits = 0;
+    for (char c : in) {
+        if (c == '=' || c == '\r' || c == '\n' || c == ' ' || c == '\t') continue;
+        int v = B64Val(c);
+        if (v < 0) return false;
+        acc = (acc << 6) | (unsigned)v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out += (char)((acc >> bits) & 0xFF);
+        }
+    }
+    return true;
+}
+
+std::string Obfuscate(const std::string& utf8) {
+    return std::string(kEncMagic) + Base64Encode(XorBytes(utf8));
+}
+
+bool Deobfuscate(const std::string& raw, std::string& utf8) {
+    size_t n = sizeof(kEncMagic) - 1;
+    if (raw.size() < n || raw.compare(0, n, kEncMagic) != 0) return false;
+    std::string xored;
+    if (!Base64Decode(raw.substr(n), xored)) return false;
+    utf8 = XorBytes(xored);
+    return true;
+}
+
 } // namespace
 
 bool ClipStore::Init(const ClipConfig& cfg, std::string& err) {
@@ -179,8 +270,14 @@ bool ClipStore::LoadFromDisk(std::string& err) {
     DWORD n = 0;
     while (ReadFile(h, buf, sizeof(buf), &n, nullptr) && n > 0) raw.append(buf, n);
     CloseHandle(h);
-    if (raw.size() >= 3 && (unsigned char)raw[0] == 0xEF &&
-        (unsigned char)raw[1] == 0xBB && (unsigned char)raw[2] == 0xBF) raw.erase(0, 3);
+
+    // On-disk format: CLIPENC1:base64(xor(utf8_json)). Anything else is corrupt.
+    std::string plain;
+    if (!Deobfuscate(raw, plain)) {
+        err = "corrupt history file: bad magic or encoding";
+        return false;
+    }
+    raw = std::move(plain);
 
     std::wstring text = Utf8ToWide(raw);
     size_t arrStart = text.find(L'[');
@@ -381,7 +478,7 @@ bool ClipStore::SaveNow(std::string& err) const {
               std::to_string((unsigned long)GetLastError()) + ")";
         return false;
     }
-    std::string bytes = WideToUtf8(os);
+    std::string bytes = Obfuscate(WideToUtf8(os));
     DWORD written = 0;
     BOOL ok = WriteFile(h, bytes.data(), (DWORD)bytes.size(), &written, nullptr);
     CloseHandle(h);

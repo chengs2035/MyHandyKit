@@ -4,6 +4,7 @@
 #include "clipboard/clip_ui.h"
 #include "clipboard/clip_system.h"
 #include "common/util.h"
+#include "common/logger.h"
 
 #include <gdiplus.h>
 
@@ -39,12 +40,25 @@ bool GetExePath(std::wstring& out) {
     return true;
 }
 
+LogLevel ParseLogLevel(const std::string& s) {
+    if (s == "debug") return LogLevel::Debug;
+    if (s == "warn")  return LogLevel::Warn;
+    if (s == "error") return LogLevel::Error;
+    return LogLevel::Info;
+}
+
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (!argv) return 1;
+
+    // The binary is GUI subsystem (no console flash on autostart). When the
+    // user runs a CLI subcommand from a terminal, attach to that console so
+    // PrintWide output is visible. From Explorer/autostart there is no parent
+    // console and the call just fails, which is harmless.
+    if (argc > 1) AttachConsole(ATTACH_PARENT_PROCESS);
 
     std::wstring configPath;
     bool installAuto = false;
@@ -118,12 +132,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
 
     if (!cfg.logFile.empty()) {
-        // Logging is optional; clipboard tool keeps a simple text log.
-        // Reuse the existing Logger from the toolkit.
+        // Reuse the toolkit Logger: UTF-8 file + level filtering.
+        Logger::Instance().Init(JoinPath(exeDir, cfg.logFile), ParseLogLevel(cfg.logLevel));
     }
+    LOGI << L"clipboard tool starting; config=" << configPath;
 
     ClipStore store;
     if (!store.Init(cfg, err)) {
+        LOGE << L"storage init failed: " << err.c_str();
         PrintLine(L"Storage error: " + Utf8ToWide(err));
         return 3;
     }
@@ -164,6 +180,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     ClipMonitor monitor;
     if (!monitor.Init(cfg, store, err)) {
+        LOGE << L"monitor init failed: " << err.c_str();
         PrintLine(L"Monitor error: " + Utf8ToWide(err));
         Gdiplus::GdiplusShutdown(gdiplusToken);
         return 6;
@@ -171,17 +188,18 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     ClipUI ui;
     if (!ui.Init(cfg, store, monitor, err)) {
+        LOGE << L"ui init failed: " << err.c_str();
         PrintLine(L"UI error: " + Utf8ToWide(err));
         Gdiplus::GdiplusShutdown(gdiplusToken);
         return 7;
     }
 
-    PrintLine(L"MyHandyKit.Clipboard running. Hotkey: " + cfg.hotkey.label +
-              L" | entries: " + std::to_wstring(store.Size()) + L"/" +
-              std::to_wstring(cfg.historyLimit));
+    LOGI << L"running; hotkey=" << cfg.hotkey.label
+        << L" entries=" << (long long)store.Size() << L"/" << cfg.historyLimit;
 
     int rc = ui.RunMessageLoop();
 
+    LOGI << L"exiting (rc=" << rc << L")";
     ui.Shutdown();
     monitor.Shutdown();
     store.Shutdown();

@@ -35,7 +35,13 @@ target_link_libraries(MyHandyKit PRIVATE iphlpapi ws2_32 advapi32 shell32 winhtt
 # ---- Clipboard history tool: separate GUI process in the user session ----
 # The NIC watchdog runs in Session 0 as a service and cannot access the
 # interactive user's clipboard, so this must be its own WIN32 GUI executable.
-# MinGW-w64 CRT needs -municode for a wWinMain entry point.
+# MinGW-w64 CRT needs -municode for a wWinMain entry point, and the
+# WINDOWS subsystem to avoid a console window flashing at startup.
+# MSVC: /subsystem:windows via linker default of WIN32 executable.
+# zig:  -Wl,/subsystem:windows   (-mwindows is silently dropped by zig).
+#       zig's driver always emits a .pdb next to the output exe (it forces
+#       /DEBUG) — build into an intermediate directory and copy only the
+#       exe; the pdb is debug metadata, not needed at runtime.
 add_executable(MyHandyKit.Clipboard WIN32
     src/clipboard/clip_config.cpp
     src/clipboard/clip_store.cpp
@@ -54,4 +60,5 @@ if(MSVC)
     target_compile_options(MyHandyKit.Clipboard PRIVATE /W4 /EHsc /utf-8)
 else()
     target_compile_options(MyHandyKit.Clipboard PRIVATE -Wall -Wextra -municode)
+    target_link_options(MyHandyKit.Clipboard PRIVATE -mwindows)
 endif()

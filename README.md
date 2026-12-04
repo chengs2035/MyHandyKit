@@ -192,20 +192,35 @@ MyHandyKit.Clipboard.exe --query-autostart      :: 查询自启状态
 MyHandyKit.Clipboard.exe --config <path>        :: 指定配置文件（默认 clipboard.ini）
 ```
 
-配置在独立的 `clipboard.ini`（模板 `clipboard.example.ini`），不共用 `config.ini`——现有守护进程的配置解析对未知键是严格拒绝的，共用会导致守护启动失败。关键项：`history_limit`（默认 500）、`max_item_kb`（默认 4096）、`dedupe`、`persist`、`hotkey`、`data_dir`、`ui.auto_paste`（默认 true，选中后自动粘贴到原窗口；关掉则只写回剪贴板）。
+也可以双击 `install-service-clipboard.bat` 菜单化管理（注册自启、启停、查状态、查/清历史），或用命令行参数：
+
+```bat
+install-service-clipboard.bat install    :: 注册开机自启并立即启动
+install-service-clipboard.bat uninstall  :: 停止并移除开机自启
+install-service-clipboard.bat status     :: 查看自启与进程状态
+```
+
+剪贴板工具运行在用户会话，**不走 Windows 服务**（服务在 Session 0 拿不到剪贴板），自启注册在 `HKCU\...\Run`，无需管理员权限。
+
+配置在独立的 `clipboard.ini`（模板 `clipboard.example.ini`），不共用 `config.ini`——现有守护进程的配置解析对未知键是严格拒绝的，共用会导致守护启动失败。关键项：`history_limit`（默认 500）、`max_item_kb`（默认 4096）、`dedupe`、`persist`、`hotkey`、`data_dir`、`ui.auto_paste`（默认 true，选中后自动粘贴到原窗口；关掉则只写回剪贴板）、`[log]`（`file` 日志文件名，留空不落盘；`level` debug/info/warn/error）。日志记录捕获成败（含 GDI+ 错误码）与落盘错误，**不记录文本内容**，避免密码进日志。
+
+图片捕获兼容截图工具产生的各种 DIB 变体：V4/V5 头、`BI_BITFIELDS` 掩码（含 40 字节头内联掩码）、负高度 top-down、16/24/32bpp，先转内存流编码 PNG 再落盘，失败不会留下 0 字节文件。
 
 自动粘贴实现要点：面板打开前记录前台窗口及其焦点控件（`GetGUIThreadInfo`），选中后先恢复焦点（`AttachThreadInput` + `SetForegroundWindow` + `SetFocus`），再用 `SendInput` 发送 `Ctrl+V`。若焦点恢复失败则降级为直接向焦点控件发 `WM_PASTE`。部分提权窗口或特殊程序可能拒绝合成输入，此时关掉 `auto_paste` 手动粘贴即可。
 
 历史数据写在 `clipboard-data\history.json` + `clipboard-data\media\*.png`，这两项都已加入 `.gitignore`，不会进仓库。内容含明文密码风险，请按需用 `--clear-history` 清理；敏感窗口过滤规划在 P2。
 
-编译（Zig 便携工具链，注意 `-municode` 和 GDI+ 库）：
+编译（Zig 便携工具链，注意 `-municode`、GDI+ 库和 `-Wl,/subsystem:windows`——GUI 子系统避免启动闪黑框；zig 会丢弃 `-mwindows`，必须直接传链接器参数）：
 
 ```
 zig c++ -target x86_64-windows-gnu -std=c++17 -municode -O2 ^
-  src\clipboard\*.cpp src\util.cpp -Isrc -Isrc\clipboard ^
+  src\clipboard\*.cpp src\common\util.cpp -Isrc ^
   -o MyHandyKit.Clipboard.exe ^
-  -luser32 -lgdi32 -lgdiplus -lshell32 -lcomctl32 -lole32 -luuid -ladvapi32
+  -luser32 -lgdi32 -lgdiplus -lshell32 -lcomctl32 -lole32 -luuid -ladvapi32 ^
+  -Wl,/subsystem:windows
 ```
+
+注意：zig 链接时总会在 exe 旁边生成一个 `MyHandyKit.Clipboard.pdb`（约 4 MB 的调试符号文件，运行不需要）。建议在 ASCII 中间目录（如 `C:\Users\ycdf\ngbuild`）编译，只把 exe 复制进项目目录；`*.pdb` 已加入 `.gitignore` 兜底。
 
 ## 其他
 
